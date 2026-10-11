@@ -1,8 +1,8 @@
 {
   "name": "@jipika/dsh-btw",
   "icon": "./assets/icon.svg",
-  "version": "0.2.0",
-  "description": "A native /btw slash command for DeepSeek Harness: ask a side question about the current session and get an answer that never enters the conversation history, never interrupts the running turn, and has no tool access.",
+  "version": "0.3.0",
+  "description": "A native /btw slash command for DeepSeek Harness: ask a side question about the current session and get an answer that never enters the conversation history and never interrupts the running turn. Since 0.3 it can also verify with read-only tools (read/grep/glob) and folds tool calls, tool results, and reasoning into its context; --bare restores the context-only behavior.",
   "license": "MIT",
   "repository": {
     "type": "git",
