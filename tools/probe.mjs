@@ -83,9 +83,20 @@ section("buildTranscript：工具与思考进上下文");
 		many.push({ type: "tool/call", seq: i * 3 + 2, data: { callId: `c${i}`, name: "read", arguments: `{"file_path":"/tmp/f${i}"}` } });
 		many.push({ type: "tool/result", seq: i * 3 + 3, data: { message: { role: "tool", toolCallId: `c${i}`, content: [{ type: "text", text: "X".repeat(5000) }] } } });
 	}
-	const r = buildTranscript(many, { maxToolChars: 24000, maxToolResultPerCall: 1500 });
+	// 预算：工具结果被截断，但不挤占对话正文。
+	//
+	// 口径说明（别把下面这条断言读成"放宽阈值"）：
+	//   · BUDGET 是本次显式传入的 maxToolChars，与插件默认值（40000）无关 —— 这里测的是
+	//     "给定预算时会不会超"，不是"默认值是多少"；
+	//   · SLACK 是**总字符余量**：分配按每条"入参 + 结果"逐个累加，最后一个装得下的条目
+	//     可能让总和略微越过整数边界（浮点式边界 + titleText 计数口径），故留 2000 字符余量。
+	//     它**不是**单条结果的余量 —— 单条上限由 maxToolResultPerCall 独立约束（见下一条断言）。
+	const BUDGET = 24000;
+	const SLACK = 2000;
+	const r = buildTranscript(many, { maxToolChars: BUDGET, maxToolResultPerCall: 1500 });
 	const toolChars = r.turns.flatMap(t => t.tools ?? []).reduce((s, t) => s + (t.args?.length ?? 0) + (t.result?.length ?? 0), 0);
-	ok("工具总量不超预算（含截断余量）", toolChars <= 24000 + 2000, `got ${toolChars}`);
+	ok(`工具总量不超预算（总字符余量 ${SLACK}）`, toolChars <= BUDGET + SLACK, `got ${toolChars}`);
+	ok("单条结果不超 maxToolResultPerCall（独立于总量）", r.turns.flatMap(t => t.tools ?? []).every(t => (t.result?.length ?? 0) <= 1500 + 60), "");
 	ok("对话正文仍在", r.turns.some(t => t.role === "user" && /问题 19\d/.test(t.text)));
 }
 {
