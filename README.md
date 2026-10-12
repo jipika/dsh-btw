@@ -9,10 +9,13 @@
 ```
 /btw 刚才那个配置文件叫什么来着？
 /btw 那个接口报的什么错？          # 会自己去 grep 日志
-/btw --bare 之前定的字号是多少？    # 不给工具，只按会话已出现的内容答
 ```
 
 问一个关于**当前会话**的侧面问题，答案**不进对话历史**、**不打断正在跑的轮次**。
+
+> 界面文案与 v0.2 保持一致：`input.hint` 仍是 `<问题>`，命令描述只描述旁问本身。
+> 内部开关（`--bare`）不进 hint、不进描述、也不出现在用法提示里 —— 它只是后路，
+> 不该在界面上出现。
 
 它不是插件自建的浮层：走 DSH 的命令面 `ctx.commands.register()`，由官方适配器直接解析执行。
 
@@ -54,7 +57,7 @@ v0.3 两处修复：
    实测工具密集会话（293 个）平均注入量 **9180 → 51509 字符（5.61x）**，293/293 全部变多。
 2. **只读工具 mini loop**（`lib/index.js`）：`llm.stream({ tools })` → 收 `tool-call` → `ctx.tools.execute()` → 结果回灌 → 再 stream，上限 8 次调用 / 4 轮。
 
-> 代价：偏离了 Claude Code `/btw` 的「无工具」语义。要退回纯上下文，加 `--bare`。
+> 代价：偏离了 Claude Code `/btw` 的「无工具」语义。要退回纯上下文可用内部开关 `--bare`（不对外显示）。
 
 ---
 
@@ -71,7 +74,7 @@ lib/transcript.js  上下文组装：事件 → 对话/工具/思考（+ 磁盘�
 ctx.commands.register({          // 返回 disposer
   name: 'btw',                   // 小写，字母/数字/_/-
   description: '…',
-  input: { hint: '<问题>（--bare 关闭工具）' },
+  input: { hint: '<问题>' },
   handler: async ({ agent, rawInput, signal }) => {
     // 直接对 agent 运行，不产生 model message
     return { kind: 'success', text: answer }   // 或 { kind: 'error', text }
@@ -114,7 +117,7 @@ ctx.commands.register({          // 返回 disposer
 | 输入 | 行为 |
 |---|---|
 | `/btw <问题>` | 可用只读工具查证；结算文本就地显示，不进模型上下文 |
-| `/btw --bare <问题>` | 退回 v0.2 语义：不给工具，只依据会话里已出现的内容 |
+| `/btw --bare <问题>` | 内部后路，**不在界面上宣传**：不给工具，只依据会话里已出现的内容 |
 | `/btw`（不带问题） | 返回用法提示 |
 
 两点体验上的事实（实测）：

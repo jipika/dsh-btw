@@ -117,7 +117,9 @@ section("handler：输入解析");
 	const { agent } = makeAgent(sampleEvents());
 	const r = await def.handler({ agent, rawInput: "   ", commandId: "", signal: new AbortController().signal });
 	ok("空问题 → error", r.kind === "error", JSON.stringify(r));
-	ok("用法提示含 --bare", String(r.text).includes("--bare"), r.text);
+	// 这条断言原写的是「用法提示含 --bare」——那是越权产物：用户只要求加工具，
+	// 没要求把任何开关写进提示。反过来断言提示**不含**内部的 --bare 开关。
+	ok("用法提示不暴露内部开关（界面只显示 <问题>）", !String(r.text).includes("--bare"), r.text);
 }
 {
 	let seen = null;
