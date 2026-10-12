@@ -100,6 +100,27 @@ section("buildTranscript：工具与思考进上下文");
 	ok("对话正文仍在", r.turns.some(t => t.role === "user" && /问题 19\d/.test(t.text)));
 }
 {
+	// 回归（2026-10-12 收紧 maxToolChars 40000→15000 时要求的一条）：
+	// 收紧总量会让**旧的**工具返回更早退化成占位，但**最近那条长返回必须仍被完整保留** ——
+	// 否则就是"为了快把最该看的东西砍了"，那是不可接受的退化。
+	// 依据：四方案对比里"每条保底片段"之所以被否，正是因为完整保留数掉到 0。
+	const events = [];
+	const N = 40;
+	for (let i = 0; i < N; i++) {
+		events.push({ type: "user/message", seq: i * 3, data: { source: { kind: "user" }, content: [{ type: "text", text: `问 ${i}` }] } });
+		events.push({ type: "tool/call", seq: i * 3 + 1, data: { callId: `k${i}`, name: "read", arguments: `{"file_path":"/tmp/g${i}"}` } });
+		// 每条结果 1200 字（小于单条上限 1500，因此"完整保留"是可判定的）
+		events.push({ type: "tool/result", seq: i * 3 + 2, data: { message: { role: "tool", toolCallId: `k${i}`, content: [{ type: "text", text: `R${i}-`.padEnd(1200, "y") }] } } });
+	}
+	const r = buildTranscript(events, { maxToolChars: 15000, maxToolArgs: 180, maxToolResultPerCall: 1500 });
+	const flat = r.turns.flatMap(t => t.tools ?? []);
+	const withRes = flat.filter(x => typeof x.result === "string");
+	ok("收紧后总量仍不超预算（余量 2000）", flat.reduce((s, x) => s + (x.args?.length ?? 0) + (x.result?.length ?? 0), 0) <= 15000 + 2000);
+	ok("最近那条长返回被完整保留（未被削成片段）", withRes.length > 0 && withRes[withRes.length - 1].result.length >= 1190, `末条结果 ${withRes[withRes.length - 1]?.result?.length ?? 0} 字`);
+	ok("最旧的那批退化成占位（这是收紧的预期代价）", flat.length > 0 && typeof flat[0].result !== "string", JSON.stringify(flat[0]));
+	ok("最近一条的内容可辨认（能读出是第几条）", /^R39-/.test(String(withRes[withRes.length - 1]?.result ?? "")), String(withRes[withRes.length - 1]?.result ?? "").slice(0, 20));
+}
+{
 	const r = buildTranscript(sampleEvents(), {});
 	ok("extractReasoning 直接可用", extractReasoning(sampleEvents(), 100).length === 1);
 	ok("reasoning 取末尾（超长时）", (() => {
