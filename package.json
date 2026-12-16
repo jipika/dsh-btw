@@ -32,7 +32,8 @@
     "lib/transcript.js",
     "README.md",
     "LICENSE",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "assets"
   ],
   "publishConfig": {
     "access": "public"
